@@ -1,11 +1,18 @@
--- Tung Tung Sahur skin: your character becomes a wooden log with big eyes, a little mouth, stick arms and legs and a baseball bat.
--- Built from plain parts (no uploaded assets needed) and welded to your body, so it follows every move (and the spinbot).
+-- Tung Tung Sahur skin. Two styles:
+--   "Model"  the free Creator Store model "Tung Tung Tung Sahur" by ArrogantArgon (asset 138151705692565, no scripts in it),
+--            loaded with game:GetObjects, scaled to your height and welded to your root part. It is a statue: it moves and
+--            turns with you but its limbs do not animate. If the executor has no GetObjects or the load fails, it falls
+--            back to "Simple" by itself.
+--   "Simple" the old log built from plain parts.
 -- Your real body is made invisible on your screen. CLIENT-SIDE ONLY: you see it, other players still see your normal avatar
 -- (the game server decides what others see; only the server can change your real character).
 local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
 
-local Sahur = { Enabled = false, Bat = true, Size = 1, Info = "off" }
+local RunService = game:GetService("RunService")
+local Sahur = { Enabled = false, Bat = true, Size = 1, Style = "Model", Turn = 0, Info = "off" }
+Sahur.Styles = { "Model", "Simple" }
+local ASSET = 138151705692565
 
 local WOOD = Color3.fromRGB(150, 103, 62)
 local WOOD_DARK = Color3.fromRGB(112, 74, 42)
@@ -58,7 +65,7 @@ local function showBody()
 	hidden = {}
 end
 
-local function build()
+local function buildSimple()
 	local ch = lp.Character
 	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -104,10 +111,74 @@ local function build()
 	end
 	model.Parent = ch
 	hideBody(ch)
-	Sahur.Info = "on (you see it, others see your normal avatar)"
+	Sahur.Info = "on, simple (you see it, others see your normal avatar)"
+end
+
+-- MODEL STYLE ------------------------------------------------------------------------------------------------------------------
+local template, loadErr
+local function loadTemplate()
+	if template or loadErr then return template end
+	local ok, objs = pcall(function() return game:GetObjects("rbxassetid://" .. ASSET) end)
+	local m = ok and type(objs) == "table" and objs[1]
+	if not m then loadErr = ok and "asset came back empty" or ("GetObjects failed: " .. tostring(objs)); return nil end
+	if not m:IsA("Model") then local w = Instance.new("Model"); m.Parent = w; m = w end
+	for _, d in ipairs(m:GetDescendants()) do
+		-- nothing from the asset runs or collides
+		if d:IsA("LuaSourceContainer") or d:IsA("Humanoid") or d:IsA("Sound") or d:IsA("ProximityPrompt") or d:IsA("ClickDetector") then d:Destroy() end
+	end
+	template = m
+	return m
+end
+
+local function buildModel()
+	local ch = lp.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum) then Sahur.Info = "no character"; return false end
+	local t = loadTemplate()
+	if not t then return false end
+	if model then model:Destroy() end
+	model = t:Clone()
+	model.Name = tostring(math.random(1e6, 9e6))
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true; d.CanCollide = false; d.CanQuery = false; d.CanTouch = false; d.Massless = true; d.CastShadow = true
+			parts[#parts + 1] = d
+		end
+	end
+	if #parts == 0 then model:Destroy(); model = nil; loadErr = "asset has no parts"; return false end
+	-- upright, then scale to your standing height (about 5.2 studs) times Size
+	model:PivotTo(CFrame.new(model:GetPivot().Position))
+	local _, size = model:GetBoundingBox()
+	local targetH = 5.4 * Sahur.Size
+	if size.Y > 0.01 then pcall(function() model:ScaleTo(model:GetScale() * targetH / size.Y) end) end
+	-- feet on the ground under you, facing where you face (+ the Turn setting if the asset points another way)
+	local boxCF, box = model:GetBoundingBox()
+	local offset = model:GetPivot():ToObjectSpace(boxCF)
+	local hip = (hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight) + hrp.Size.Y / 2
+	local feetY = hrp.Position.Y - hip
+	local rot = (hrp.CFrame - hrp.Position) * CFrame.Angles(0, math.rad(Sahur.Turn), 0)
+	local goalBox = CFrame.new(hrp.Position.X, feetY + box.Y / 2, hrp.Position.Z) * rot
+	model:PivotTo(goalBox * offset:Inverse())
+	for _, p in ipairs(parts) do
+		weld(hrp, p)
+		p.Anchored = false
+	end
+	model.Parent = ch
+	hideBody(ch)
+	Sahur.Info = "on, model (you see it, others see your normal avatar)"
+	return true
+end
+
+local function build()
+	if Sahur.Style == "Model" and buildModel() then return end
+	buildSimple()
+	if Sahur.Style == "Model" and loadErr then Sahur.Info = "model failed (" .. loadErr .. "), using simple" end
 end
 
 local function clear()
+	fpHidden = false
 	if model then pcall(function() model:Destroy() end); model = nil end
 	showBody()
 end
@@ -118,7 +189,20 @@ function Sahur.SetEnabled(v)
 end
 function Sahur.Rebuild() if Sahur.Enabled then clear(); build() end end
 
+local fpConn, fpHidden = nil, false
+local function firstPersonCheck()
+	if not model then return end
+	local cam = workspace.CurrentCamera
+	local fp = cam and (cam.Focus.Position - cam.CFrame.Position).Magnitude < 1.2
+	if fp == fpHidden then return end
+	fpHidden = fp
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then d.LocalTransparencyModifier = fp and 1 or 0 end
+	end
+end
+
 function Sahur.Start()
+	fpConn = RunService.RenderStepped:Connect(function() if Sahur.Enabled then pcall(firstPersonCheck) end end)
 	charConn = lp.CharacterAdded:Connect(function(ch)
 		hidden, model = {}, nil
 		if not Sahur.Enabled then return end
@@ -136,6 +220,7 @@ function Sahur.Start()
 end
 
 function Sahur.Destroy()
+	if fpConn then fpConn:Disconnect(); fpConn = nil end
 	if charConn then charConn:Disconnect(); charConn = nil end
 	clear()
 	Sahur.Enabled = false

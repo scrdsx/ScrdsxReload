@@ -37,7 +37,9 @@ return function(ctx)
 		if on then win:Notify("Tung tung tung sahur (only you see the skin)", 3, "success") end
 	end })
 	mSahur:Label({ Name = "Note", Value = "client-side: you see it, others see your avatar" })
-	mSahur:Toggle({ Name = "Hold the bat", Default = Sahur.Bat, Callback = function(v) Sahur.Bat = v; Sahur.Rebuild() end })
+	mSahur:Choice({ Name = "Style", Options = Sahur.Styles, Default = Sahur.Style, Callback = function(v) Sahur.Style = v; Sahur.Rebuild() end })
+	mSahur:Slider({ Name = "Turn (if the model faces the wrong way)", Min = 0, Max = 270, Step = 90, Default = Sahur.Turn, Suffix = "°", Callback = function(v) Sahur.Turn = v; Sahur.Rebuild() end })
+	mSahur:Toggle({ Name = "Hold the bat (simple style)", Default = Sahur.Bat, Callback = function(v) Sahur.Bat = v; Sahur.Rebuild() end })
 	mSahur:Slider({ Name = "Size", Min = 0.7, Max = 1.6, Step = 0.05, Default = Sahur.Size, Callback = function(v) Sahur.Size = v; Sahur.Rebuild() end })
 	safe("sahur", Sahur.Start)
 end
