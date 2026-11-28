@@ -21,12 +21,13 @@ local Aim = {
 	Spin = false, SpinSpeed = 1440,
 	Rage = false, RageRange = 400, FaceOnShot = true,
 	Trigger = false, TriggerDelay = 0.03,
-	AutoFire = true, FireRate = 12, -- clicks per second while shooting
+	AutoFire = true, FireRate = 12, ClickMethod = "Roblox only", -- clicks per second while shooting
 	Target = nil, Info = "off",
 }
 Aim.Keys = { "Right mouse", "Left mouse", "Left Alt", "Left Ctrl", "E", "Q", "C", "X", "Always" }
 Aim.Parts = { "Head", "Torso", "Closest" }
 Aim.Methods = { "Camera", "Mouse" }
+Aim.ClickMethods = { "Roblox only", "System mouse" }
 
 local gui, circle, circleStroke, renderBound, beatConn
 local fc = {}
@@ -55,22 +56,62 @@ local function keyDown()
 end
 
 -- SHOOTING -------------------------------------------------------------------------------------------------------------------------
+-- Two ways to click:
+--   "Roblox only"   VirtualInputManager: the click is injected into Roblox's own input queue, so it never reaches Windows,
+--                   other apps or the desktop. Default.
+--   "System mouse"  mouse1press / mouse1release: a real OS click (SendInput). It lands on whatever window is under / in front,
+--                   which is why it used to click outside the game. Only used when picked, and only while Roblox has focus.
+-- Either way nothing is clicked while Roblox is not focused, the Scrdsx menu or the Roblox menu is open, or a text box is typing.
+local GuiService = game:GetService("GuiService")
 local VIM
 pcall(function() VIM = game:GetService("VirtualInputManager") end)
-local held, lastClick = false, 0
+local focused = true
+local focusConns = {
+	UIS.WindowFocused:Connect(function() focused = true end),
+	UIS.WindowFocusReleased:Connect(function() focused = false end),
+}
+local held, heldBy, lastClick = false, nil, 0
+
+local function canShoot()
+	if not focused then return false end
+	if isrbxactive then local ok, a = pcall(isrbxactive); if ok and a == false then return false end end
+	if UIS:GetFocusedTextBox() then return false end
+	if GuiService.MenuIsOpen then return false end
+	if Aim.MenuOpen and Aim.MenuOpen() then return false end
+	return true
+end
+
+local function vimClick(down)
+	if not VIM then return false end
+	local m = UIS:GetMouseLocation()
+	return (pcall(function() VIM:SendMouseButtonEvent(m.X, m.Y, 0, down, game, 0) end))
+end
+local function sysClick(down)
+	local f = down and mouse1press or mouse1release
+	if not f then return false end
+	return (pcall(f))
+end
+
 local function press(down)
 	if down == held then return end
-	held = down
-	if down and mouse1press then pcall(mouse1press); return end
-	if not down and mouse1release then pcall(mouse1release); return end
-	if VIM then
-		local m = UIS:GetMouseLocation()
-		pcall(function() VIM:SendMouseButtonEvent(m.X, m.Y, 0, down, game, 0) end)
+	if down then
+		local ok
+		if Aim.ClickMethod == "System mouse" then
+			ok = sysClick(true); heldBy = ok and "sys" or nil
+			if not ok then ok = vimClick(true); heldBy = ok and "vim" or nil end
+		else
+			ok = vimClick(true); heldBy = ok and "vim" or nil
+		end
+		held = ok and true or false
+	else
+		-- release the same way it was pressed, so nothing stays held
+		if heldBy == "sys" then sysClick(false) else vimClick(false) end
+		held, heldBy = false, nil
 	end
 end
 -- shoot while `want` is true: taps at FireRate (semi-auto guns need taps; full-auto ones keep firing between taps)
 local function fire(want)
-	if not want then press(false); return end
+	if not (want and canShoot()) then press(false); return end
 	local now = os.clock()
 	if not held and now - lastClick >= 1 / math.max(Aim.FireRate, 1) then
 		lastClick = now
@@ -261,6 +302,7 @@ end
 
 function Aim.Destroy()
 	press(false)
+	for _, c in ipairs(focusConns) do pcall(function() c:Disconnect() end) end
 	if renderBound then pcall(function() RunService:UnbindFromRenderStep(renderBound) end) end
 	if beatConn then beatConn:Disconnect(); beatConn = nil end
 	Aim.Spin, Aim.Rage, Aim.Enabled = false, false, false

@@ -46,12 +46,14 @@ return function(ctx)
 	t:Slider({ Name = "Extra spawn grace (0 = off)", Min = 0, Max = 10, Step = 0.5, Default = Targets.SpawnGrace, Suffix = " s", Callback = function(v) Targets.SpawnGrace = v end })
 
 	t:Section("Shooting")
+	t:Choice({ Name = "Click method (Roblox only never clicks outside the game)", Options = Aim.ClickMethods, Default = Aim.ClickMethod, Callback = function(v) Aim.ClickMethod = v end })
 	t:Slider({ Name = "Fire rate (clicks per second)", Min = 1, Max = 30, Step = 1, Default = Aim.FireRate, Callback = function(v) Aim.FireRate = v end })
 	t:Toggle({ Name = "Wall check (only visible enemies)", Default = Aim.WallCheck, Callback = function(v) Aim.WallCheck = v end })
 	t:Toggle({ Name = "Stick to one target", Default = Aim.Sticky, Callback = function(v) Aim.Sticky = v end })
 	t:Slider({ Name = "Max distance", Min = 100, Max = 3000, Step = 50, Default = Aim.MaxDist, Suffix = " st", Callback = function(v) Aim.MaxDist = v end })
 	local lInfo = t:Label({ Name = "Status", Value = Aim.Info })
 
+	Aim.MenuOpen = function() return win.visible end -- never click while the menu is open
 	safe("aim", Aim.Start)
 	table.insert(win.conns, UIS.InputBegan:Connect(function(i)
 		if i.UserInputType ~= Enum.UserInputType.Keyboard or UIS:GetFocusedTextBox() or spinKey:IsListening() then return end
