@@ -1,14 +1,11 @@
 -- Target filter shared by the aimbot, spin aimbot and triggerbot: who must NOT be shot at.
---   Spawn shield  Urban Reload shows freshly spawned players with a green glow and they take no damage until it ends
---                 (the client fires Remotes.SpawnShieldEnd when its own shield drops). What is CONFIRMED from the gun dump:
---                 that remote exists and characters carry SafeAt / SpawnFloor attributes. What is NOT confirmed yet is which
---                 instance draws the green glow, so it is detected from every likely signal at once:
---                   * a ForceField in the character
---                   * a green Highlight inside the character, or anywhere in the camera / PlayerGui with Adornee = the character
---                   * any child named like shield / spawnprot / protect / forcefield
---                   * any attribute named like shield / spawnprot / invuln / godmode / protected that is true or a future time
---                 reload_probe.lua logs exactly what appears on a freshly spawned player, so this list can be cut to the real one.
---   Downed        character attribute Downed = true (confirmed in the dump). Shooting them wastes the burst.
+-- CONFIRMED from reload_report (2026-11-28):
+--   * protected players carry a Highlight child named "SafeZoneOutline" (green outline rgb(60,255,110)): that is the green glow.
+--     It fades in (OutlineTransparency 1 -> 0), so it counts from the moment it exists, not by its colour.
+--   * character attributes InSafeZone = true / PvPSafe = true (safe zone) and SpawnShield = true (fresh spawn, removed when it ends)
+--   * a ForceField child for about the first second after spawning
+--   * Downed = true on downed players
+-- The older guesses (any green Highlight, shield-named attributes) stay as a fallback in case the game renames things.
 local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
 
@@ -75,6 +72,8 @@ local function attrShield(ch)
 end
 
 function Targets.IsShielded(ch)
+	if ch:FindFirstChild("SafeZoneOutline") then return true end
+	if ch:GetAttribute("SpawnShield") or ch:GetAttribute("InSafeZone") or ch:GetAttribute("PvPSafe") then return true end
 	if ch:FindFirstChildOfClass("ForceField") then return true end
 	if adorned[ch] then return true end
 	if attrShield(ch) then return true end

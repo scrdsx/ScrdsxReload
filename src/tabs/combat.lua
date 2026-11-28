@@ -41,7 +41,7 @@ return function(ctx)
 	local lMods = t:Label({ Name = "Found", Value = Mods.Info })
 
 	t:Section("Targets")
-	t:Toggle({ Name = "Skip spawn-shielded players (green glow)", Default = Targets.SkipShielded, Callback = function(v) Targets.SkipShielded = v end })
+	t:Toggle({ Name = "Skip protected players (green glow / safe zone / spawn shield)", Default = Targets.SkipShielded, Callback = function(v) Targets.SkipShielded = v end })
 	t:Toggle({ Name = "Skip downed players", Default = Targets.SkipDowned, Callback = function(v) Targets.SkipDowned = v end })
 	t:Slider({ Name = "Extra spawn grace (0 = off)", Min = 0, Max = 10, Step = 0.5, Default = Targets.SpawnGrace, Suffix = " s", Callback = function(v) Targets.SpawnGrace = v end })
 
