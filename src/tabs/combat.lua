@@ -1,6 +1,8 @@
 -- Combat tab: aimbot, spin aimbot (rage), spinbot, triggerbot, shooting.
 local UIS = game:GetService("UserInputService")
 local Aim = __import("combat/aim")
+local Targets = __import("combat/targets")
+local Mods = __import("combat/gunmods")
 
 return function(ctx)
 	local win, safe = ctx.win, ctx.safe
@@ -30,6 +32,19 @@ return function(ctx)
 	local mTrig = t:Module({ Name = "Triggerbot", Default = false, Callback = function(on) Aim.Trigger = on end })
 	mTrig:Label({ Name = "What it does", Value = "shoots while your crosshair is on an enemy" })
 
+	t:Section("Gun mods")
+	t:Toggle({ Name = "No recoil", Default = false, Callback = function(v) Mods.Set("NoRecoil", v) end })
+	t:Toggle({ Name = "No spread", Default = false, Callback = function(v) Mods.Set("NoSpread", v) end })
+	t:Toggle({ Name = "No camera shake", Default = false, Callback = function(v) Mods.Set("NoShake", v) end })
+	t:Toggle({ Name = "Infinite stamina", Default = false, Callback = function(v) Mods.Set("InfStamina", v) end })
+	t:Button({ Name = "Rescan gun values (after switching guns)", Callback = function() Mods.Rescan() end })
+	local lMods = t:Label({ Name = "Found", Value = Mods.Info })
+
+	t:Section("Targets")
+	t:Toggle({ Name = "Skip spawn-shielded players (green glow)", Default = Targets.SkipShielded, Callback = function(v) Targets.SkipShielded = v end })
+	t:Toggle({ Name = "Skip downed players", Default = Targets.SkipDowned, Callback = function(v) Targets.SkipDowned = v end })
+	t:Slider({ Name = "Extra spawn grace (0 = off)", Min = 0, Max = 10, Step = 0.5, Default = Targets.SpawnGrace, Suffix = " s", Callback = function(v) Targets.SpawnGrace = v end })
+
 	t:Section("Shooting")
 	t:Slider({ Name = "Fire rate (clicks per second)", Min = 1, Max = 30, Step = 1, Default = Aim.FireRate, Callback = function(v) Aim.FireRate = v end })
 	t:Toggle({ Name = "Wall check (only visible enemies)", Default = Aim.WallCheck, Callback = function(v) Aim.WallCheck = v end })
@@ -46,6 +61,7 @@ return function(ctx)
 		while ctx.alive() do
 			task.wait(0.5)
 			pcall(function() lInfo:Set(Aim.Info) end)
+			pcall(function() lMods:Set(Mods.Info) end)
 		end
 	end)
 end

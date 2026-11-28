@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local lp = Players.LocalPlayer
 local ESP = __import("visuals/esp")
+local Targets = __import("combat/targets")
 
 local Aim = {
 	Enabled = false, Key = "Right mouse", Part = "Head", FOV = 160, Speed = 18, Method = "Camera", WallCheck = true, Sticky = true, MaxDist = 1200,
@@ -93,12 +94,9 @@ local function aimPart(ch, camPos)
 	return best
 end
 
+-- alive, not spawn-shielded (green glow), not downed: see combat/targets
 local function alive(plr)
-	local ch = plr.Character
-	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-	if not (hum and hum.Health > 0) then return nil end
-	if ch:FindFirstChildOfClass("ForceField") then return nil end -- spawn protection
-	return ch
+	return Targets.Valid(plr)
 end
 
 -- the target's part if it is still usable
@@ -177,6 +175,7 @@ local function renderStep(dt)
 	end
 
 	faceTarget = nil
+	Targets.Tick()
 	local shooting = false
 	if Aim.Rage then
 		-- spin aimbot: anyone visible in range, snap, shoot

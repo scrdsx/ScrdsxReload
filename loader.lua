@@ -4,7 +4,7 @@
 local env = getgenv and getgenv() or _G
 local BASE = env.SReloadBase or "https://raw.githubusercontent.com/scrdsx/ScrdsxReload/main/"
 local LOCAL = env.SReloadLocal
-local MODULES = { "combat/aim", "core/config", "core/hud", "core/icons", "core/loading", "core/logo", "core/sfx", "tabs/combat", "tabs/configs", "tabs/settings", "tabs/visuals", "ui/base", "ui/colorpicker", "ui/controls", "ui/init", "ui/module", "ui/theme", "ui/window", "visuals/esp", "visuals/sahur", "main" } -- written by build.py (every file in src/); main last
+local MODULES = { "combat/aim", "combat/gunmods", "combat/targets", "core/config", "core/hud", "core/icons", "core/loading", "core/logo", "core/sfx", "tabs/combat", "tabs/configs", "tabs/settings", "tabs/visuals", "ui/base", "ui/colorpicker", "ui/controls", "ui/init", "ui/module", "ui/theme", "ui/window", "visuals/esp", "visuals/sahur", "main" } -- written by build.py (every file in src/); main last
 
 -- raw.githubusercontent.com caches files for ~5 minutes (and some executors cache on top), so a plain
 -- fetch can hand back an old release. Pin to the latest commit SHA instead: those URLs never go stale.
